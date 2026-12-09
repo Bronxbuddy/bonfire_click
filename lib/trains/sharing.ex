@@ -74,4 +74,52 @@ defmodule Bonfire.Click.Trains.Sharing do
   defp in_the_plan?(id, %{host_id: id}), do: true
   defp in_the_plan?(id, %{going_ids: %MapSet{} = going}), do: MapSet.member?(going, id)
   defp in_the_plan?(_id, _context), do: false
+
+  @doc """
+  The picks as one entry per person's journey, so the page can say "Ward goes from Leuven to Aarschot, leaving Friday at 17:25" before naming any train. Soonest first, the viewer's own first among equals.
+
+  Each entry is `%{journey_id, user_id, user, from_station_name, to_station_name, departs_at, arrives_at, service_date, legs, companions}`, where `legs` are its trains in order and `companions` the other journeys in the list that share at least one of those trains on the same day.
+  """
+  def by_journey(trips, viewer_id \\ nil) do
+    journeys =
+      trips
+      |> Enum.group_by(&(Map.get(&1, :journey_id) || {&1.user_id, Map.get(&1, :event_id)}))
+      |> Enum.map(fn {journey_id, legs} ->
+        legs = Enum.sort_by(legs, &Map.get(&1, :leg, 0))
+        first = hd(legs)
+        last = List.last(legs)
+
+        %{
+          journey_id: journey_id,
+          user_id: first.user_id,
+          user: Map.get(first, :user),
+          from_station_name: first.from_station_name,
+          to_station_name: last.to_station_name,
+          departs_at: first.departs_at,
+          arrives_at: Map.get(last, :arrives_at),
+          service_date: first.service_date,
+          legs: legs
+        }
+      end)
+
+    trains = fn j -> MapSet.new(j.legs, &{&1.vehicle_id, &1.service_date}) end
+
+    journeys
+    |> Enum.map(fn j ->
+      mine = trains.(j)
+
+      companions =
+        Enum.filter(journeys, fn other ->
+          other.journey_id != j.journey_id and not MapSet.disjoint?(mine, trains.(other))
+        end)
+
+      Map.put(j, :companions, companions)
+    end)
+    |> Enum.sort_by(fn j ->
+      {DateTime.to_unix(j.departs_at), if(j.user_id == viewer_id, do: 0, else: 1)}
+    end)
+  end
+
+  @doc "The train numbers of a journey, for the corner of its card: \"IC 3227 + L 4377\"."
+  def train_names(%{legs: legs}), do: legs |> Enum.map(& &1.vehicle_name) |> Enum.join(" + ")
 end

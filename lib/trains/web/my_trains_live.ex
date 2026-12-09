@@ -57,11 +57,12 @@ defmodule Bonfire.Click.Trains.Web.MyTrainsLive do
 
   defp load(socket) do
     user = current_user(socket)
-    %{mine: mine, trains: trains} = Trains.commutes(user)
+    %{mine: mine, trains: trains, journeys: shared} = Trains.commutes(user)
 
     assign(socket,
       mine: mine,
-      trains: Trains.with_live_status(trains, id(user)),
+      trains: trains,
+      shared: Trains.with_journey_live(shared),
       viewer_id: id(user)
     )
   end
@@ -221,7 +222,7 @@ defmodule Bonfire.Click.Trains.Web.MyTrainsLive do
     end
   end
 
-  defp all_visible_trips(socket), do: Enum.flat_map(socket.assigns.trains, & &1.trips)
+  defp all_visible_trips(socket), do: Enum.flat_map(socket.assigns.shared, & &1.legs)
 
   defp leave_after(%{day: day, hour: hour}) do
     # the Belgian clock time, as UTC (Belgium is 1 or 2 hours ahead)
@@ -285,4 +286,9 @@ defmodule Bonfire.Click.Trains.Web.MyTrainsLive do
   end
 
   def live_window?(trip), do: Status.live_window?(trip)
+
+  def train_names(journey), do: GettingThereLive.train_names(journey)
+  def nmbs_app_url, do: GettingThereLive.nmbs_app_url()
+  def companions_label(companions), do: GettingThereLive.companions_label(companions)
+  def journey_sentence(journey, viewer_id), do: GettingThereLive.journey_sentence(journey, viewer_id)
 end

@@ -105,4 +105,21 @@ defmodule Bonfire.Click.Trains.SharingTest do
     assert main.departs_at == DateTime.add(@dep, -1200)
     assert next_day.service_date == ~D[2026-12-10]
   end
+
+  test "one entry per journey, with who else is on one of its trains" do
+    lotte = [
+      trip("lotte", "circles", journey_id: "j1", leg: 0, from_station_name: "Leuven", to_station_name: "Mol", vehicle_id: "IC3227", vehicle_name: "IC 3227"),
+      trip("lotte", "circles", journey_id: "j1", leg: 1, from_station_name: "Mol", to_station_name: "Lommel", vehicle_id: "L4377", vehicle_name: "L 4377", departs_at: DateTime.add(@dep, 3000))
+    ]
+
+    jens = [trip("jens", "circles", journey_id: "j2", leg: 0, from_station_name: "Leuven", to_station_name: "Mol", vehicle_id: "IC3227", vehicle_name: "IC 3227")]
+    ward = [trip("ward", "circles", journey_id: "j3", leg: 0, from_station_name: "Leuven", to_station_name: "Aarschot", vehicle_id: "IC3229", vehicle_name: "IC 3229", departs_at: DateTime.add(@dep, 3600))]
+
+    assert [first, second, third] = Sharing.by_journey(lotte ++ jens ++ ward, "jens")
+    assert first.user_id == "jens" and second.user_id == "lotte"
+    assert second.from_station_name == "Leuven" and second.to_station_name == "Lommel"
+    assert Sharing.train_names(second) == "IC 3227 + L 4377"
+    assert Enum.map(second.companions, & &1.user_id) == ["jens"]
+    assert third.user_id == "ward" and third.companions == []
+  end
 end

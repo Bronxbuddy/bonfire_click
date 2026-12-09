@@ -169,16 +169,21 @@
     </div>
   {/if}
 
-  {!-- trains friends shared with me, and mine --}
-  {#if @trains != []}
-    <div data-role="trains" class="flex flex-col gap-3">
+  {!-- trips friends shared with me (and mine): who goes from where, and when; the train numbers in the corner --}
+  {#if Enum.any?(@shared, &(&1.user_id != @viewer_id))}
+    <div data-role="journeys" class="flex flex-col gap-3">
       <h2 class="font-medium">{l("Friends' trains this week")}</h2>
-      {#for train <- @trains}
+      {#for journey <- Enum.reject(@shared, &(&1.user_id == @viewer_id))}
         <div class="flex flex-col gap-2 rounded-box border border-divider p-4">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="font-medium">{train.vehicle_name}</span>
-            <span class="type-meta text-muted">{day_label(train.service_date)} · {clock(train.departs_at)}</span>
-            {#for {tone, text} <- describe_live(train.live)}
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span class="font-medium">{journey_sentence(journey, @viewer_id)}</span>
+              <span class="type-meta text-muted">{l("Plans to leave %{day} at %{time}", day: day_label(journey.service_date), time: clock(journey.departs_at))}</span>
+            </div>
+            <span data-role="train_names" class="badge badge-ghost badge-sm shrink-0">{train_names(journey)}</span>
+          </div>
+          <div :if={describe_live(journey.live) != []} class="flex flex-wrap gap-1">
+            {#for {tone, text} <- describe_live(journey.live)}
               <span class={
                 "badge badge-sm",
                 "badge-success": tone == :ok,
@@ -187,23 +192,13 @@
               }>{text}</span>
             {/for}
           </div>
-          <ul class="flex flex-col gap-2">
-            {#for trip <- train.trips}
-              <li class="flex flex-wrap items-center justify-between gap-2 type-meta">
-                <span>
-                  {person_name(trip)}
-                  <span class="text-muted">
-                    · {trip.from_station_name} {clock(trip.departs_at)} → {trip.to_station_name}
-                  </span>
-                </span>
-                {#if trip.user_id != @viewer_id}
-                  <button type="button" phx-click="prefill" phx-value-trip={trip.id} class="btn btn-xs">
-                    {l("Take this train too")}
-                  </button>
-                {/if}
-              </li>
-            {/for}
-          </ul>
+          <span :if={companions_label(journey.companions)} class="type-meta text-primary">{companions_label(journey.companions)}</span>
+          <div class="flex flex-wrap items-center gap-3">
+            <button :if={journey.user_id != @viewer_id} type="button" phx-click="prefill" phx-value-trip={hd(journey.legs).id} class="btn btn-xs">
+              {l("Take this train too")}
+            </button>
+            <a href={nmbs_app_url()} target="_blank" rel="noopener noreferrer" class="link type-meta">{l("Open the NMBS app")}</a>
+          </div>
         </div>
       {/for}
     </div>

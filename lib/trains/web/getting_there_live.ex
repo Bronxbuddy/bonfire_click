@@ -65,12 +65,14 @@ defmodule Bonfire.Click.Trains.Web.GettingThereLive do
 
   defp load(socket) do
     user = current_user(socket)
-    %{mine: mine, trains: trains, in_the_plan?: in_plan} = Trains.for_plan(user, socket.assigns.event)
+    %{mine: mine, journeys: shared, in_the_plan?: in_plan} =
+      Trains.for_plan(user, socket.assigns.event)
 
     assign(socket,
       mine: mine,
       mine_visibility: (List.first(mine) || %{visibility: nil}).visibility,
-      trains: Trains.with_live_status(trains, id(user)),
+      shared: Trains.with_journey_live(shared),
+      viewer_id: id(user),
       in_the_plan: in_plan
     )
   end
@@ -212,7 +214,28 @@ defmodule Bonfire.Click.Trains.Web.GettingThereLive do
   def changes_label(1), do: l("1 change")
   def changes_label(n), do: l("%{count} changes", count: n)
 
-  def visibilities, do: Sharing.visibilities()
+  def visibilities, do: Sharing.visibilities(:plan)
+
+  def train_names(journey), do: Sharing.train_names(journey)
+  def nmbs_app_url, do: Trains.nmbs_app_url()
+
+  def companions_label([]), do: nil
+
+  def companions_label(companions) do
+    names = companions |> Enum.map(&person_name/1) |> Enum.uniq() |> Enum.join(", ")
+    l("Same train as %{names}", names: names)
+  end
+
+  def journey_sentence(journey, viewer_id) do
+    if journey.user_id == viewer_id,
+      do: l("You go from %{from} to %{to}", from: journey.from_station_name, to: journey.to_station_name),
+      else:
+        l("%{name} goes from %{from} to %{to}",
+          name: person_name(journey),
+          from: journey.from_station_name,
+          to: journey.to_station_name
+        )
+  end
 
   defp starts_at(event) do
     case e(event, :time_span, :has_beginning, nil) do

@@ -39,6 +39,9 @@ defmodule Bonfire.Click.Trains.CommutesTest do
     assert [%{vehicle_name: "IC 2412", trips: [trip]}] = Trains.commutes(ctx.jens).trains
     assert trip.user_id == ctx.lotte.id
     assert Trains.commutes(ctx.stranger).trains == []
+
+    assert [%{from_station_name: "Gent-Sint-Pieters", to_station_name: "Leuven", companions: []}] =
+             Trains.commutes(ctx.jens).journeys
   end
 
   test "an only-me commute is seen by its owner alone", ctx do

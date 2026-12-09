@@ -112,6 +112,7 @@ defmodule Bonfire.Click.Trains do
     %{
       mine: visible |> Enum.filter(&(&1.user_id == id(viewer))) |> Enum.sort_by(& &1.leg),
       trains: Sharing.by_train(visible, id(viewer)),
+      journeys: Sharing.by_journey(visible, id(viewer)),
       in_the_plan?: in_the_plan?
     }
   end
@@ -213,10 +214,14 @@ defmodule Bonfire.Click.Trains do
       end)
       |> Enum.sort_by(&DateTime.to_unix(hd(&1.legs).departs_at))
 
-    %{mine: mine, trains: Sharing.by_train(trips, viewer_id)}
+    %{
+      mine: mine,
+      trains: Sharing.by_train(trips, viewer_id),
+      journeys: Sharing.by_journey(trips, viewer_id)
+    }
   end
 
-  def commutes(_), do: %{mine: [], trains: []}
+  def commutes(_), do: %{mine: [], trains: [], journeys: []}
 
   @doc "The circles the person made, to pick from, as `[%{id, name}]`."
   def my_circles(%{} = user) do
@@ -229,6 +234,25 @@ defmodule Bonfire.Click.Trains do
   end
 
   def my_circles(_), do: []
+
+  @doc """
+  Adds `:live` to each journey (`Sharing.by_journey/2`) that leaves soon: iRail's live state of its first train where the person gets on, since that is when they leave. Others are not asked about.
+  """
+  def with_journey_live(journeys) do
+    window = Bonfire.Common.Config.get([Bonfire.Click.Trains, :live_window_before], 3 * 60 * 60 * 1000)
+
+    Enum.map(journeys, fn %{legs: [leg | _]} = journey ->
+      live =
+        if Status.live_window?(leg, DateTime.utc_now(), window) do
+          IRail.vehicle_status(leg.vehicle_id, leg.service_date, leg.from_station_id, leg.to_station_id)
+        end
+
+      Map.put(journey, :live, live)
+    end)
+  end
+
+  @doc "Where \"Open the NMBS app\" goes: NMBS's own link, which opens their app, or its download page."
+  def nmbs_app_url, do: "https://www.belgiantrain.be/app"
 
   @doc "Deletes picks for trains more than `keep_days` (2) days old. Run at most once an hour, when the feature is used, so no scheduled job is needed."
   def delete_expired do

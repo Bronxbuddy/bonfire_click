@@ -142,16 +142,21 @@
     </div>
   {/if}
 
-  {!-- every train someone shared with the guests (and the viewer's own) --}
-  {#if @trains != []}
-    <div data-role="trains" class="flex flex-col gap-3">
-      <h2 class="font-medium">{l("Who's on which train")}</h2>
-      {#for train <- @trains}
+  {!-- each person's journey: who goes from where, and when; the train numbers in the corner --}
+  {#if @shared != []}
+    <div data-role="journeys" class="flex flex-col gap-3">
+      <h2 class="font-medium">{l("Who's coming by train")}</h2>
+      {#for journey <- @shared}
         <div class="flex flex-col gap-2 rounded-box border border-divider p-4">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="font-medium">{train.vehicle_name}</span>
-            <span class="type-meta text-muted">{clock(train.departs_at)}</span>
-            {#for {tone, text} <- describe_live(train.live)}
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span class="font-medium">{journey_sentence(journey, @viewer_id)}</span>
+              <span class="type-meta text-muted">{l("Leaves at %{time}, arrives %{arrival}", time: clock(journey.departs_at), arrival: clock(journey.arrives_at))}</span>
+            </div>
+            <span data-role="train_names" class="badge badge-ghost badge-sm shrink-0">{train_names(journey)}</span>
+          </div>
+          <div :if={describe_live(journey.live) != []} class="flex flex-wrap gap-1">
+            {#for {tone, text} <- describe_live(journey.live)}
               <span class={
                 "badge badge-sm",
                 "badge-success": tone == :ok,
@@ -159,20 +164,11 @@
                 "badge-error": tone == :error
               }>{text}</span>
             {/for}
-            {#if Status.live_window?(hd(train.trips)) and is_nil(train.live)}
-              <span class="type-meta text-muted">{l("Live times unavailable right now")}</span>
-            {/if}
           </div>
-          <ul class="flex flex-col gap-1">
-            {#for trip <- train.trips}
-              <li class="type-meta">
-                {person_name(trip)}
-                <span class="text-muted">
-                  · {l("gets on at %{station}, %{time}", station: trip.from_station_name, time: clock(trip.departs_at))}
-                </span>
-              </li>
-            {/for}
-          </ul>
+          <span :if={companions_label(journey.companions)} class="type-meta text-primary">{companions_label(journey.companions)}</span>
+          <div class="flex flex-wrap items-center gap-3">
+            <a href={nmbs_app_url()} target="_blank" rel="noopener noreferrer" class="link type-meta">{l("Open the NMBS app")}</a>
+          </div>
         </div>
       {/for}
     </div>
