@@ -38,7 +38,7 @@ defmodule Bonfire.Click.API.Controller do
         |> send_resp(200, View.ics(g))
 
       _ ->
-        error(conn, 404, l("This isn't here, or you can't see it."))
+        json_error(conn, 404, l("This isn't here, or you can't see it."))
     end
   end
 
@@ -49,24 +49,24 @@ defmodule Bonfire.Click.API.Controller do
 
   defp reply(conn, result, on_ok \\ nil)
   defp reply(conn, {:ok, value}, nil), do: json(conn, value)
-  defp reply(conn, {:ok, value}, on_ok), do: on_ok.(value)
-  defp reply(conn, {:error, :not_found}, _), do: error(conn, 404, l("This isn't here, or you can't see it."))
-  defp reply(conn, {:error, message}, _) when is_binary(message), do: error(conn, 422, message)
+  defp reply(_conn, {:ok, value}, on_ok), do: on_ok.(value)
+  defp reply(conn, {:error, :not_found}, _), do: json_error(conn, 404, l("This isn't here, or you can't see it."))
+  defp reply(conn, {:error, message}, _) when is_binary(message), do: json_error(conn, 422, message)
 
   defp reply(conn, {:error, %Ecto.Changeset{} = cs}, _),
-    do: error(conn, 422, Bonfire.Common.Errors.error_msg(cs) |> to_string())
+    do: json_error(conn, 422, Bonfire.Common.Errors.error_msg(cs) |> to_string())
 
   defp reply(conn, other, _) do
     Untangle.error(other, "Click API")
-    error(conn, 422, l("That didn't work. Please try again."))
+    json_error(conn, 422, l("That didn't work. Please try again."))
   end
 
-  defp error(conn, status, message), do: conn |> put_status(status) |> json(%{error: message})
+  defp json_error(conn, status, message), do: conn |> put_status(status) |> json(%{error: message})
 
   defp with_user(conn, fun) do
     case current_user(conn) do
       %{} = user -> fun.(user)
-      _ -> error(conn, 401, l("Please sign in."))
+      _ -> json_error(conn, 401, l("Please sign in."))
     end
   end
 end

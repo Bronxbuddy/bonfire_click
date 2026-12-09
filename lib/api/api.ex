@@ -253,7 +253,7 @@ defmodule Bonfire.Click.API do
     for person <- load_people(Enum.reject(ids, &(&1 == id(user)))) do
       case RSVPs.invite(user, person, event) do
         {:ok, _} -> :ok
-        other -> warn(other, "Could not invite someone to a Click gathering")
+        other -> Untangle.warn(other, "Could not invite someone to a Click gathering")
       end
     end
 
