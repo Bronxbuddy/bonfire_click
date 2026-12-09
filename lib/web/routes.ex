@@ -24,6 +24,9 @@ defmodule Bonfire.Click.Web.Routes do
         post("/posts", Controller, :post)
       end
 
+      # the Click app itself (built files, served as-is; it signs in through the API above)
+      forward("/app", Bonfire.Click.Web.AppStatic)
+
       # pages you need to be signed in to view
       scope "/", Bonfire.Click do
         pipe_through(:browser)
