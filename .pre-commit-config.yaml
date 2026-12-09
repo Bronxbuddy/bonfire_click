@@ -1,0 +1,9 @@
+# Optional, recommended: checks each commit for personal data and secrets
+# before it leaves your computer. Set up once with:
+#   pip install pre-commit && pre-commit install
+# Uses the same rules as CI (.gitleaks.toml).
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.28.0
+    hooks:
+      - id: gitleaks

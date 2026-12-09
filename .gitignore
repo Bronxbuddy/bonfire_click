@@ -1,0 +1,30 @@
+# --- Keep personal data and secrets out (this repo is public) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+/data/
+*.sql
+*.sql.gz
+*.dump
+*.sqlite
+*.sqlite3
+*.db
+erl_crash.dump
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.log
+
+# --- Build output ---
+/_build/
+/cover/
+/deps/
+/doc/
+*.ez
