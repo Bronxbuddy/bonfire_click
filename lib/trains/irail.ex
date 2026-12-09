@@ -24,30 +24,33 @@ defmodule Bonfire.Click.Trains.IRail do
   end
 
   @doc """
-  The journeys from one station to another that arrive by `arrive_by` (a UTC `DateTime`), as `{:ok, journeys}` (see `Parse.connections/1`), or `{:error, reason}`.
+  The journeys from one station to another that arrive by `at` (a UTC `DateTime`), or with `timesel: :departure`, that leave from `at` on, as `{:ok, journeys}` (see `Parse.connections/1`), or `{:error, reason}`.
   """
-  def connections(from_id, to_id, %DateTime{} = arrive_by)
+  def connections(from_id, to_id, at, opts \\ [])
+
+  def connections(from_id, to_id, %DateTime{} = at, opts)
       when is_binary(from_id) and is_binary(to_id) do
-    {date, time} = BrusselsTime.irail_date_time(arrive_by)
+    {date, time} = BrusselsTime.irail_date_time(at)
+    timesel = if opts[:timesel] == :departure, do: "departure", else: "arrival"
 
     params = [
       from: from_id,
       to: to_id,
       date: date,
       time: time,
-      timesel: "arrival",
+      timesel: timesel,
       results: 6
     ]
 
     with {:ok, json} <-
-           cached("connections:#{from_id}:#{to_id}:#{date}#{time}", @five_minutes, fn ->
+           cached("connections:#{from_id}:#{to_id}:#{date}#{time}:#{timesel}", @five_minutes, fn ->
              fetch("/connections/", params)
            end) do
       {:ok, Parse.connections(json)}
     end
   end
 
-  def connections(_, _, _), do: {:error, :invalid}
+  def connections(_, _, _, _), do: {:error, :invalid}
 
   @doc """
   One train's live state at the stations a person gets on and off (see `Parse.vehicle_status/3`), or nil when it cannot be known now.

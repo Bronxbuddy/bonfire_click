@@ -1,0 +1,213 @@
+<section data-id="my_trains" class="bonfire-wrapper page-panel flex flex-col gap-5 p-4">
+  <div class="flex flex-col gap-1">
+    <h1 class="type-page-title">{l("My trains")}</h1>
+    <p class="type-meta text-muted">
+      {l("Share the train you take with friends going the same way, so you can travel together.")}
+    </p>
+  </div>
+
+  {!-- my own trips --}
+  {#for journey <- @mine}
+    <div data-role="my_commute" class="flex flex-col gap-2 rounded-box border border-divider p-4">
+      <div class="flex justify-between items-center gap-2">
+        <span class="font-medium">{day_label(BrusselsTime.date(hd(journey.legs).departs_at))}</span>
+        <span class="type-meta text-muted">{shared_label(journey.visibility, journey.circle_ids, @circles)}</span>
+      </div>
+      <ul class="flex flex-col gap-1">
+        {#for trip <- journey.legs}
+          <li class="type-meta">
+            <span class="font-medium">{trip.vehicle_name}</span>
+            · {clock(trip.departs_at)} {trip.from_station_name}
+            → {clock(trip.arrives_at)} {trip.to_station_name}
+          </li>
+        {/for}
+      </ul>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" phx-click="prefill" phx-value-trip={hd(journey.legs).id} phx-value-next_week="true" class="btn btn-sm">
+          {l("Same again next week")}
+        </button>
+        <button type="button" phx-click="remove" phx-value-journey={journey.journey_id} class="btn btn-sm btn-ghost">
+          {l("Remove")}
+        </button>
+      </div>
+    </div>
+  {/for}
+
+  {#if @flow == :closed}
+    <button type="button" data-role="open_flow" phx-click="open_flow" class="btn btn-primary self-start">
+      {l("Add a trip")}
+    </button>
+  {#else}
+    <div data-role="add_commute" class="flex flex-col gap-4 rounded-box border border-divider p-4">
+      <div class="flex flex-col gap-2">
+        <span class="type-meta font-medium">{l("Day")}</span>
+        <div class="flex flex-wrap gap-2">
+          {#for d <- days()}
+            <button
+              type="button"
+              phx-click="pick_day"
+              phx-value-day={Date.to_iso8601(d)}
+              aria-pressed={to_string(d == @day)}
+              class={"btn btn-sm", "btn-primary": d == @day, "btn-outline": d != @day}
+            >{day_label(d)}</button>
+          {/for}
+        </div>
+      </div>
+
+      <form phx-change="search_station" autocomplete="off" class="flex flex-col gap-3" onsubmit="return false">
+        {#for {field, label, query} <- [{"from", l("From station"), @from_query}, {"to", l("To station"), @to_query}]}
+          <div class="flex flex-col gap-1">
+            <label for={"commute_#{field}"} class="type-meta font-medium">{label}</label>
+            <input
+              id={"commute_#{field}"}
+              type="text"
+              name={field}
+              value={query}
+              phx-debounce="250"
+              placeholder={l("Type a station name")}
+              class="input input-bordered w-full"
+            />
+            {#if @suggestions[field] != []}
+              <ul class="menu bg-base-100 rounded-box border border-divider">
+                {#for station <- @suggestions[field]}
+                  <li>
+                    <button type="button" phx-click="pick_station" phx-value-field={field} phx-value-id={station.id}>
+                      {station.name}
+                    </button>
+                  </li>
+                {/for}
+              </ul>
+            {/if}
+          </div>
+        {/for}
+      </form>
+
+      <form phx-change="pick_hour" class="flex flex-col gap-1">
+        <label for="commute_hour" class="type-meta font-medium">{l("Leave after")}</label>
+        <select id="commute_hour" name="hour" class="select select-bordered w-40">
+          {#for h <- hours()}
+            <option value={h} selected={h == @hour}>{hour_label(h)}</option>
+          {/for}
+        </select>
+      </form>
+
+      {#if @from && @to && @flow == :stations}
+        <button type="button" data-role="find_trains" phx-click="find_trains" class="btn btn-sm self-start">
+          {l("Show trains")}
+        </button>
+      {/if}
+
+      {#if @flow == :trains}
+        <div class="flex flex-col gap-2">
+          {#for {journey, index} <- Enum.with_index(@journeys)}
+            <button
+              type="button"
+              phx-click="pick_journey"
+              phx-value-index={index}
+              aria-pressed={to_string(@journey_index == index)}
+              class={"text-left rounded-box border p-3", "border-primary bg-primary/5": @journey_index == index, "border-divider": @journey_index != index}
+            >
+              <span class="font-medium">{clock(journey.departs_at)} → {clock(journey.arrives_at)}</span>
+              <span class="type-meta text-muted">· {changes_label(journey.changes)}</span>
+              <span class="block type-meta">{journey.legs |> Enum.map(& &1.vehicle_name) |> Enum.join(", ")}</span>
+              {#case friends_on(journey, @trains, @viewer_id)}
+                {#match []}
+                {#match names}
+                  <span class="block type-meta text-primary">{l("%{names} take this one", names: Enum.join(names, ", "))}</span>
+              {/case}
+            </button>
+          {/for}
+        </div>
+
+        {#if @journey_index}
+          <form phx-change="choose_visibility" class="flex flex-col gap-2">
+            <span class="type-meta font-medium">{l("Who sees your train")}</span>
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input type="radio" name="visibility" value="only_me" checked={@visibility == "only_me"} class="radio radio-sm mt-0.5">
+              <span class="flex flex-col">
+                <span>{l("Only me")}</span>
+                <span class="type-meta text-muted">{l("Nobody else sees it.")}</span>
+              </span>
+            </label>
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input type="radio" name="visibility" value="circles" checked={@visibility == "circles"} class="radio radio-sm mt-0.5" disabled={@circles == []}>
+              <span class="flex flex-col">
+                <span>{l("Some of my circles")}</span>
+                <span class="type-meta text-muted">
+                  {#if @circles == []}
+                    {l("You have no circles yet. Make one in your settings to share trains with it.")}
+                  {#else}
+                    {l("Only the people in the circles you tick.")}
+                  {/if}
+                </span>
+              </span>
+            </label>
+            {#if @visibility == "circles"}
+              <div class="flex flex-col gap-1 pl-6">
+                {#for circle <- @circles}
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" name="circles[]" value={circle.id} checked={MapSet.member?(@picked_circles, circle.id)} class="checkbox checkbox-sm">
+                    <span>{circle.name}</span>
+                  </label>
+                {/for}
+              </div>
+            {/if}
+          </form>
+        {/if}
+      {/if}
+
+      <div class="flex gap-2">
+        <button
+          :if={@journey_index && (@visibility == "only_me" || MapSet.size(@picked_circles) > 0)}
+          type="button"
+          data-role="save_commute"
+          phx-click="save"
+          class="btn btn-primary btn-sm"
+        >{l("Save")}</button>
+        <button type="button" phx-click="close_flow" class="btn btn-ghost btn-sm">{l("Cancel")}</button>
+      </div>
+    </div>
+  {/if}
+
+  {!-- trains friends shared with me, and mine --}
+  {#if @trains != []}
+    <div data-role="trains" class="flex flex-col gap-3">
+      <h2 class="font-medium">{l("Friends' trains this week")}</h2>
+      {#for train <- @trains}
+        <div class="flex flex-col gap-2 rounded-box border border-divider p-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-medium">{train.vehicle_name}</span>
+            <span class="type-meta text-muted">{day_label(train.service_date)} · {clock(train.departs_at)}</span>
+            {#for {tone, text} <- describe_live(train.live)}
+              <span class={
+                "badge badge-sm",
+                "badge-success": tone == :ok,
+                "badge-warning": tone == :warning,
+                "badge-error": tone == :error
+              }>{text}</span>
+            {/for}
+          </div>
+          <ul class="flex flex-col gap-2">
+            {#for trip <- train.trips}
+              <li class="flex flex-wrap items-center justify-between gap-2 type-meta">
+                <span>
+                  {person_name(trip)}
+                  <span class="text-muted">
+                    · {trip.from_station_name} {clock(trip.departs_at)} → {trip.to_station_name}
+                  </span>
+                </span>
+                {#if trip.user_id != @viewer_id}
+                  <button type="button" phx-click="prefill" phx-value-trip={trip.id} class="btn btn-xs">
+                    {l("Take this train too")}
+                  </button>
+                {/if}
+              </li>
+            {/for}
+          </ul>
+        </div>
+      {/for}
+    </div>
+  {#else}
+    <p class="type-meta text-muted">{l("No trains shared with you this week.")}</p>
+  {/if}
+</section>

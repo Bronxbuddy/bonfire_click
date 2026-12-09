@@ -12,7 +12,12 @@ defmodule Bonfire.Click.Trains.Migration do
       add_pointer_pk()
       # strong: a pick goes when the person or the plan is deleted
       add_pointer(:user_id, :strong, Needle.Pointer, null: false)
-      add_pointer(:event_id, :strong, Needle.Pointer, null: false)
+      # nil for a commute, which belongs to no plan
+      add_pointer(:event_id, :strong, Needle.Pointer, null: true)
+      # the rows of one journey (one per train)
+      add(:journey_id, :uuid, null: false)
+      # for a commute shared with circles: the person's own circles that may see it
+      add(:circle_ids, {:array, :uuid}, null: false, default: [])
       add(:leg, :integer, null: false, default: 0)
       add(:vehicle_id, :string, null: false)
       add(:vehicle_name, :string, null: false)
@@ -29,6 +34,11 @@ defmodule Bonfire.Click.Trains.Migration do
 
     # a person's picks for a plan (shown and replaced together)
     create_if_not_exists(index(@table, [:event_id, :user_id]))
+    # a person's commutes, and one journey's rows
+    create_if_not_exists(index(@table, [:user_id, :service_date]))
+    create_if_not_exists(index(@table, [:journey_id]))
+    # commutes shared with a circle the viewer is in
+    create_if_not_exists(index(@table, [:circle_ids], using: "GIN"))
     # deleting old picks
     create_if_not_exists(index(@table, [:service_date]))
   end

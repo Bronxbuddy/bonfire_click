@@ -10,6 +10,7 @@ defmodule Bonfire.Click.Trains.SharingTest do
       %{
         user_id: user,
         visibility: visibility,
+        event_id: "plan",
         vehicle_id: "BE.NMBS.IC2412",
         vehicle_name: "IC 2412",
         service_date: ~D[2026-12-09],
@@ -56,6 +57,37 @@ defmodule Bonfire.Click.Trains.SharingTest do
 
   test "an unknown visibility is treated as private" do
     refute Sharing.visible?(trip("anna", "public"), context("tom"))
+  end
+
+  describe "commutes" do
+    defp commute(user, visibility, circles),
+      do: trip(user, visibility, event_id: nil, circle_ids: circles)
+
+    defp in_circles(viewer, circles), do: %{viewer_id: viewer, member_of: MapSet.new(circles)}
+
+    test "a commute shared with circles is seen by people in one of them" do
+      assert Sharing.visible?(commute("lotte", "circles", ["lommel", "housemates"]), in_circles("jens", ["lommel"]))
+    end
+
+    test "not by people outside those circles, or once removed from them" do
+      refute Sharing.visible?(commute("lotte", "circles", ["lommel"]), in_circles("jens", ["work"]))
+      refute Sharing.visible?(commute("lotte", "circles", ["lommel"]), in_circles("jens", []))
+      refute Sharing.visible?(commute("lotte", "circles", ["lommel"]), in_circles(nil, ["lommel"]))
+    end
+
+    test "an only-me commute is seen by its owner alone" do
+      refute Sharing.visible?(commute("lotte", "only_me", []), in_circles("jens", ["lommel"]))
+      assert Sharing.visible?(commute("lotte", "only_me", []), in_circles("lotte", []))
+    end
+
+    test "circles never open a plan's train, and going never opens a commute" do
+      refute Sharing.visible?(trip("lotte", "circles", circle_ids: ["lommel"]), in_circles("jens", ["lommel"]))
+      refute Sharing.visible?(commute("lotte", "going", []), context("tom"))
+    end
+
+    test "the choices for a commute" do
+      assert Sharing.visibilities(:commute) == ["only_me", "circles"]
+    end
   end
 
   test "groups picks by train and day, soonest first, the viewer first" do

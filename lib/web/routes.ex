@@ -11,6 +11,8 @@ defmodule Bonfire.Click.Web.Routes do
 
         # "I'm taking this train" (`Bonfire.Click.Trains`)
         live("/plans/:id/getting-there", Trains.Web.GettingThereLive, as: :click_getting_there)
+        # commutes with friends, with no plan
+        live("/trains", Trains.Web.MyTrainsLive, as: :click_my_trains)
       end
     end
   end
