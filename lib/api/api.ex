@@ -18,9 +18,9 @@ defmodule Bonfire.Click.API do
   alias Bonfire.Gatherings.RSVPs
   alias Bonfire.Boundaries.Circles
 
-  # the stereotype circles Bonfire keeps for each person
-  @followers "7DAPE0P1E1PERM1TT0F0110WME"
-  @following "4THEPE0P1ES1CH00SET0F0110W"
+  # the stereotype circles Bonfire keeps for each person (slugs from `:bonfire_boundaries` circles config)
+  @followers :followers
+  @following :followed
   # the names of the rings' circles; Friends is the outer ring and includes Closest
   @ring_names %{"closest" => "Closest", "friends" => "Friends"}
   @ring_circle_names Map.values(@ring_names)
