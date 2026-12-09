@@ -17,6 +17,7 @@ defmodule Bonfire.Click.Web.Routes do
         get("/gatherings", Controller, :upcoming)
         post("/gatherings", Controller, :create)
         get("/gatherings/:id", Controller, :show)
+        get("/gatherings/:id/ics", Controller, :ics)
         post("/gatherings/:id/answer", Controller, :answer)
         delete("/gatherings/:id/answer", Controller, :unanswer)
         post("/gatherings/:id/bring", Controller, :bring)

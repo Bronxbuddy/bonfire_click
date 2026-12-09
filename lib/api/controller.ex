@@ -28,6 +28,20 @@ defmodule Bonfire.Click.API.Controller do
   def bring(conn, %{"id" => id} = params),
     do: with_user(conn, &gathering(conn, API.claim(&1, id, params["item_id"], params["mine"] == true)))
 
+  @doc "The event as a calendar file. Works without signing in for public events; otherwise the boundary decides."
+  def ics(conn, %{"id" => id}) do
+    case API.gathering(current_user(conn), id) do
+      {:ok, g} ->
+        conn
+        |> put_resp_content_type("text/calendar")
+        |> put_resp_header("content-disposition", ~s(attachment; filename="click-event.ics"))
+        |> send_resp(200, View.ics(g))
+
+      _ ->
+        error(conn, 404, l("This isn't here, or you can't see it."))
+    end
+  end
+
   def post(conn, params), do: with_user(conn, &reply(conn, API.post(&1, params["text"], params["audience"])))
 
   defp gathering(conn, {:ok, g}), do: json(conn, View.gathering(g))

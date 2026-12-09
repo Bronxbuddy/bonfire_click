@@ -24,7 +24,8 @@ defmodule Bonfire.Click.API.JSON do
     %{
       id: id(event),
       kind: info["click_kind"] || "event",
-      title: e(event, :post_content, :name, nil) || l("An event"),
+      # names can arrive HTML-escaped (an upstream double-escape), so they are decoded to plain text here and escaped by whoever shows them
+      title: (e(event, :post_content, :name, nil) |> plain_text()) || l("An event"),
       description: e(event, :post_content, :html_body, nil) |> plain_text(),
       start: e(event, :time_span, :has_beginning, nil) |> iso(),
       end: e(event, :time_span, :has_end, nil) |> iso(),
@@ -41,6 +42,40 @@ defmodule Bonfire.Click.API.JSON do
       url: Bonfire.Common.URIs.canonical_url(event)
     }
   end
+
+  @doc "A calendar file (iCalendar) for one event, so it works in any calendar app, with or without Click."
+  def ics(%{event: event}) do
+    info = gathering(%{event: event, guests: []})
+    stamp = fn
+      nil -> nil
+      iso -> with {:ok, dt, _} <- DateTime.from_iso8601(iso), do: Calendar.strftime(DateTime.shift_zone!(dt, "Etc/UTC"), "%Y%m%dT%H%M%SZ"), else: (_ -> nil)
+    end
+
+    start = stamp.(info.start)
+    finish = stamp.(info[:end]) || start
+
+    [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Click//Click server//EN",
+      "BEGIN:VEVENT",
+      "UID:#{info.id}@click",
+      "DTSTAMP:#{Calendar.strftime(DateTime.utc_now(), "%Y%m%dT%H%M%SZ")}",
+      start && "DTSTART:#{start}",
+      finish && "DTEND:#{finish}",
+      "SUMMARY:#{ics_escape(info.title)}",
+      info.place && "LOCATION:#{ics_escape(info.place)}",
+      info.description && "DESCRIPTION:#{ics_escape(info.description)}",
+      info.url && "URL:#{info.url}",
+      "END:VEVENT",
+      "END:VCALENDAR"
+    ]
+    |> Enum.reject(&(&1 in [nil, false]))
+    |> Enum.join("\r\n")
+  end
+
+  defp ics_escape(text),
+    do: text |> String.replace("\\", "\\\\") |> String.replace("\n", "\\n") |> String.replace(~r/([,;])/, "\\\\\\1")
 
   defp iso(%DateTime{} = dt), do: DateTime.to_iso8601(dt)
   defp iso(%NaiveDateTime{} = dt), do: NaiveDateTime.to_iso8601(dt) <> "Z"
