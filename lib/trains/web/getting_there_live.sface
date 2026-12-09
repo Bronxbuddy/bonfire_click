@@ -1,0 +1,176 @@
+<section data-id="getting_there" class="bonfire-wrapper page-panel flex flex-col gap-5 p-4">
+  <div class="flex flex-col gap-1">
+    <h1 class="type-page-title">{l("Getting there")}</h1>
+    <p class="type-meta text-muted">
+      {l("Trains to")}
+      <a href={@event_path} class="link">{@event_name}</a>
+      {#if @starts_at}
+        · {l("starts at %{time}", time: clock(@starts_at))}
+      {/if}
+    </p>
+  </div>
+
+  {!-- my own train --}
+  {#if @mine != []}
+    <div data-role="my_train" class="flex flex-col gap-3 rounded-box border border-divider p-4">
+      <h2 class="font-medium">{l("Your train")}</h2>
+      <ul class="flex flex-col gap-1">
+        {#for trip <- @mine}
+          <li class="type-meta">
+            <span class="font-medium">{trip.vehicle_name}</span>
+            · {clock(trip.departs_at)} {trip.from_station_name}
+            → {clock(trip.arrives_at)} {trip.to_station_name}
+          </li>
+        {/for}
+      </ul>
+
+      <form phx-change="set_visibility" class="flex flex-col gap-2">
+        <span class="type-meta font-medium">{l("Who sees your train")}</span>
+        {#for v <- visibilities()}
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input type="radio" name="visibility" value={v} checked={@mine_visibility == v} class="radio radio-sm mt-0.5">
+            <span class="flex flex-col">
+              <span>{visibility_label(v)}</span>
+              <span class="type-meta text-muted">{visibility_hint(v)}</span>
+            </span>
+          </label>
+        {/for}
+      </form>
+
+      <div class="flex gap-2">
+        <button type="button" phx-click="open_flow" class="btn btn-sm">{l("Change train")}</button>
+        <button type="button" phx-click="remove" class="btn btn-sm btn-ghost">{l("Remove my train")}</button>
+      </div>
+    </div>
+  {/if}
+
+  {!-- adding a train: only for guests who said "I'm in", and the host --}
+  {#if @flow == :closed}
+    {#if @mine == []}
+      {#if @in_the_plan}
+        <button type="button" data-role="open_flow" phx-click="open_flow" class="btn btn-primary self-start">
+          {l("I'm taking the train")}
+        </button>
+      {#else}
+        <p class="type-meta text-muted">
+          {l("Say \"I'm in\" to the plan to add your train and see who else takes the train there.")}
+        </p>
+      {/if}
+    {/if}
+  {#else}
+    <div data-role="add_train" class="flex flex-col gap-4 rounded-box border border-divider p-4">
+      <form phx-change="search_station" autocomplete="off" class="flex flex-col gap-3" onsubmit="return false">
+        {#for {field, label, query} <- [{"from", l("From station"), @from_query}, {"to", l("To station"), @to_query}]}
+          <div class="flex flex-col gap-1">
+            <label for={"station_#{field}"} class="type-meta font-medium">{label}</label>
+            <input
+              id={"station_#{field}"}
+              type="text"
+              name={field}
+              value={query}
+              phx-debounce="250"
+              placeholder={l("Type a station name")}
+              class="input input-bordered w-full"
+            />
+            {#if @suggestions[field] != []}
+              <ul class="menu bg-base-100 rounded-box border border-divider">
+                {#for station <- @suggestions[field]}
+                  <li>
+                    <button type="button" phx-click="pick_station" phx-value-field={field} phx-value-id={station.id}>
+                      {station.name}
+                    </button>
+                  </li>
+                {/for}
+              </ul>
+            {/if}
+          </div>
+        {/for}
+      </form>
+
+      {#if @from && @to}
+        <button type="button" data-role="find_trains" phx-click="find_trains" class="btn btn-sm self-start">
+          {l("Show trains")}
+        </button>
+      {/if}
+
+      {#if @flow == :trains}
+        <div class="flex flex-col gap-2">
+          <span class="type-meta font-medium">{l("Trains that get you there before the plan starts")}</span>
+          {#for {journey, index} <- Enum.with_index(@journeys)}
+            <button
+              type="button"
+              phx-click="pick_journey"
+              phx-value-index={index}
+              aria-pressed={to_string(@journey_index == index)}
+              class={"text-left rounded-box border p-3", "border-primary bg-primary/5": @journey_index == index, "border-divider": @journey_index != index}
+            >
+              <span class="font-medium">{clock(journey.departs_at)} → {clock(journey.arrives_at)}</span>
+              <span class="type-meta text-muted">· {changes_label(journey.changes)}</span>
+              <span class="block type-meta">
+                {journey.legs |> Enum.map(& &1.vehicle_name) |> Enum.join(", ")}
+              </span>
+            </button>
+          {/for}
+        </div>
+
+        {#if @journey_index}
+          <form phx-change="choose_visibility" class="flex flex-col gap-2">
+            <span class="type-meta font-medium">{l("Who sees your train")}</span>
+            {#for v <- visibilities()}
+              <label class="flex items-start gap-2 cursor-pointer">
+                <input type="radio" name="visibility" value={v} checked={@visibility == v} class="radio radio-sm mt-0.5">
+                <span class="flex flex-col">
+                  <span>{visibility_label(v)}</span>
+                  <span class="type-meta text-muted">{visibility_hint(v)}</span>
+                </span>
+              </label>
+            {/for}
+          </form>
+        {/if}
+      {/if}
+
+      <div class="flex gap-2">
+        <button
+          :if={@journey_index}
+          type="button"
+          data-role="save_train"
+          phx-click="save"
+          class="btn btn-primary btn-sm"
+        >{l("Save")}</button>
+        <button type="button" phx-click="close_flow" class="btn btn-ghost btn-sm">{l("Cancel")}</button>
+      </div>
+    </div>
+  {/if}
+
+  {!-- each person's journey: who goes from where, and when; the train numbers in the corner --}
+  {#if @shared != []}
+    <div data-role="journeys" class="flex flex-col gap-3">
+      <h2 class="font-medium">{l("Who's coming by train")}</h2>
+      {#for journey <- @shared}
+        <div class="flex flex-col gap-2 rounded-box border border-divider p-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span class="font-medium">{plan_sentence(journey, @viewer_id)}</span>
+              <span class="type-meta text-muted">{l("Leaves at %{time}, arrives %{arrival}", time: clock(journey.departs_at), arrival: clock(journey.arrives_at))}</span>
+            </div>
+            <span data-role="train_names" class="badge badge-ghost badge-sm shrink-0">{train_names(journey)}</span>
+          </div>
+          <div :if={describe_live(journey.live) != []} class="flex flex-wrap gap-1">
+            {#for {tone, text} <- describe_live(journey.live)}
+              <span class={
+                "badge badge-sm",
+                "badge-success": tone == :ok,
+                "badge-warning": tone == :warning,
+                "badge-error": tone == :error
+              }>{text}</span>
+            {/for}
+          </div>
+          <span :if={companions_label(journey.companions)} class="type-meta text-primary">{companions_label(journey.companions)}</span>
+          <div class="flex flex-wrap items-center gap-3">
+            <a href={nmbs_app_url()} target="_blank" rel="noopener noreferrer" class="link type-meta">{l("Open the NMBS app")}</a>
+          </div>
+        </div>
+      {/for}
+    </div>
+  {/if}
+</section>
