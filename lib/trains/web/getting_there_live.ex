@@ -226,6 +226,13 @@ defmodule Bonfire.Click.Trains.Web.GettingThereLive do
     l("Same train as %{names}", names: names)
   end
 
+  @doc "On a plan everyone goes to the same place, so the card says where each person comes from."
+  def plan_sentence(journey, viewer_id) do
+    if journey.user_id == viewer_id,
+      do: l("You come from %{from}", from: journey.from_station_name),
+      else: l("%{name} comes from %{from}", name: person_name(journey), from: journey.from_station_name)
+  end
+
   def journey_sentence(journey, viewer_id) do
     if journey.user_id == viewer_id,
       do: l("You go from %{from} to %{to}", from: journey.from_station_name, to: journey.to_station_name),
