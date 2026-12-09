@@ -164,7 +164,8 @@ defmodule Bonfire.Click.API do
   Makes a hangout or an event. `params` is what the app sends: `kind`, `title`, `description`, `start`, `end` (ISO 8601), `place`, `audience`, `bring` (a list of labels). The audience decides the boundary (`Bonfire.Click.API.Audience`); with a clique or picked people, each of them is also invited, so they show in the guest list and are told.
   """
   def create(user, params) do
-    with {:ok, audience} <- Audience.cast(params["audience"], my_clique_ids(user)),
+    with :ok <- creation_enabled(),
+         {:ok, audience} <- Audience.cast(params["audience"], my_clique_ids(user)),
          :ok <- not_a_plan(params),
          {:ok, attrs} <- event_attrs(params, audience) do
       opts = Audience.boundary_opts(audience, ring_ids_if_needed(user, audience))
@@ -181,6 +182,13 @@ defmodule Bonfire.Click.API do
         gathering(user, id(event))
       end
     end
+  end
+
+  # the admin's "Event publishing" switch (Settings > Instance), the same one Bonfire's own event composer obeys
+  defp creation_enabled do
+    if Bonfire.Gatherings.Web.NewEventButtonLive.local_creation?(),
+      do: :ok,
+      else: {:error, l("Making events is switched off on this server. Its admin can switch on \"Event publishing\" in the instance settings.")}
   end
 
   defp not_a_plan(%{"kind" => "plan"}),
